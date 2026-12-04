@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+- `MOD_ISSUE_FINDER_CACHE` moves the decompile/BSA cache, so a host tool that vendors this file does not write beside it.
+- `--no-stale-check`: keep a `.psc` that is older than its `.pex` (for a host that compares the two by content).
+
 ## 1.1.0
 - Scripts inside **BSA** archives are read (v104 zlib and v105 LZ4); a loose file wins over the archive.
 - A shipped `.psc` older than the `.pex` beside it is treated as stale: the `.pex` is decompiled instead and the

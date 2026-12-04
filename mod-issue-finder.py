@@ -173,7 +173,7 @@ def active_plugins():
     return names | BASE_MASTERS, src
 
 
-TOOL_VERSION = "1.1.0"
+TOOL_VERSION = "1.1.1"
 TIERS = ("DEFINITE", "LIKELY", "REVIEW")
 
 # --------------------------------------------------------------------------- what a Papyrus type word can be
@@ -2284,6 +2284,8 @@ def main(argv=None) -> int:
                     help="stop after N mods, highest priority first -- a timed survey of a huge order")
     ap.add_argument("--log", help="a Papyrus.N.log to join the findings against")
     ap.add_argument("--out", help="report folder (default: ./mod-issue-finder-reports/<stamp>/)")
+    ap.add_argument("--no-stale-check", action="store_true",
+                    help="do not replace a .psc that is older than its .pex (a host that compares the two by content)")
     ap.add_argument("--only", help="comma-separated checks to run (A1,A2,A3,A5,B7,B8,B10,C13)")
     ap.add_argument("--suppress", help="a suppression file: findings listed there are accepted and left out of the "
                                        "results (counted, never silently)")
@@ -2368,7 +2370,8 @@ def main(argv=None) -> int:
     out_dir = Path(args.out) if args.out else (
         Path.cwd() / "mod-issue-finder-reports" / time.strftime("%Y%m%d-%H%M%S"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    cache = HOME / ".cache"
+    # MOD_ISSUE_FINDER_CACHE moves the decompile/BSA cache (a host tool that vendors this file must not write beside it).
+    cache = Path(os.environ["MOD_ISSUE_FINDER_CACHE"]) if os.environ.get("MOD_ISSUE_FINDER_CACHE") else HOME / ".cache"
 
     # ---- inventory, per mod, so each finding can name its mod ---------------------------------------
     per_mod_sources: dict[str, dict] = {name: {} for name, _f in folders}
@@ -2380,7 +2383,7 @@ def main(argv=None) -> int:
         # (measured on Wild Instincts: the .psc still named a renamed plugin, the .pex was right, and every check read the
         # old text). Read what runs: drop the stale source and decompile the .pex instead, and say so.
         stale = []
-        for pex in bins:
+        for pex in (() if args.no_stale_check else bins):
             src_path = srcs.get(pex.stem.casefold())
             if src_path is None:
                 continue
