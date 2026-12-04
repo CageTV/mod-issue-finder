@@ -1,0 +1,4 @@
+.cache/
+mod-issue-finder-reports/
+__pycache__/
+*.zip
