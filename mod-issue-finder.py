@@ -173,7 +173,7 @@ def active_plugins():
     return names | BASE_MASTERS, src
 
 
-TOOL_VERSION = "1.1.1"
+TOOL_VERSION = "1.1.2"
 TIERS = ("DEFINITE", "LIKELY", "REVIEW")
 
 # --------------------------------------------------------------------------- what a Papyrus type word can be
@@ -1041,6 +1041,16 @@ def check_soft_dependencies(mod: str, scripts: dict, own_plugins: set, findings:
                     return any(t in cond.casefold() for t in _tokens)
 
                 guarded = caller_verdict(src, s.func, plugin, matcher=mentions_plugin) == "guarded-at-callers"
+            if not guarded:
+                # An availability PROBE is the guard itself: `isFooLoaded = Game.GetFormFromFile(0x800, "Foo.esp")` stores
+                # the answer in a flag, and `If Game.GetFormFromFile(...)` tests it on the spot. Measured on Wild
+                # Instincts: the HiS/Hunterborn "is X installed" blocks were reported as unguarded DEFINITE findings.
+                lhs = re.match(r"^\s*(?:[A-Za-z_][\w:\[\]]*\s+)?([A-Za-z_][\w.]*)\s*=\s*\(?\s*Game\s*\.\s*GetFormFromFile",
+                               s.text, re.I)
+                flag = bool(lhs and re.search(r"load|install|present|exist|enabled|detect|found|avail", lhs.group(1), re.I))
+                if flag or re.match(r"^\s*(?:else\s*)?if\b", s.text, re.I):
+                    guarded = True
+                    counts["getformfromfile_probes"] += 1
             if soft_calls is not None:
                 soft_calls.setdefault(plugin.casefold(), []).append((src.name, s.line, guarded))
             if guarded:
@@ -2034,6 +2044,18 @@ Form function Fetch()
     return Game.GetFormFromFile(0x800, "MifAbsent.esp")
 endFunction
 """,
+    # NOT a finding: an availability probe is its own guard (`isXLoaded = Game.GetFormFromFile(...)`, `If Game.GetFormFromFile(...)`).
+    "MifProbe.psc": """scriptname MifProbe extends Quest
+
+bool isFooLoaded
+
+function Detect()
+    isFooLoaded = Game.GetFormFromFile(0x800, "MifProbeTarget.esp") as bool
+    If Game.GetFormFromFile(0x801, "MifProbeTarget.esp")
+        Debug.Trace("there")
+    endIf
+endFunction
+""",
     # B7 with a `return` in the timeout branch: REVIEW, not LIKELY (it does not carry on as if it succeeded).
     "MifReturnLoop.psc": """scriptname MifReturnLoop extends Quest
 
@@ -2155,6 +2177,10 @@ def _selftest_synthetic(work: Path, results: list) -> None:
     results.append(("PASS" if (d3 and a5) else "FAIL", "synthetic D3/A5",
                     "the missing-plugin log line made D3 and the unguarded call DEFINITE" if (d3 and a5) else
                     f"expected D3 and DEFINITE A5 -- got D3 {bool(d3)}, A5 {bool(a5)}: " + _selftest_tally(data)))
+    probe = _selftest_find(data, "A5", "MifProbe")
+    results.append(("PASS" if not probe else "FAIL", "synthetic probe",
+                    "an availability probe is not reported as an unguarded GetFormFromFile" if not probe else
+                    "a probe was flagged: " + probe[0].get("what", "")[:90]))
     b7r = _selftest_find(data, "B7", "MifReturnLoop", "REVIEW")
     results.append(("PASS" if b7r else "FAIL", "synthetic B7 return",
                     "a timeout branch that returns is REVIEW, not LIKELY" if b7r else

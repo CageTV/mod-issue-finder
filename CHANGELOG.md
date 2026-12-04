@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.2
+- A5/D3: an availability probe is its own guard: `isFooLoaded = Game.GetFormFromFile(...)` and `If Game.GetFormFromFile(...)` are no longer reported as unguarded dependencies (measured on Wild Instincts, where the "is X installed" blocks produced DEFINITE findings).
+
 ## 1.1.1
 - `MOD_ISSUE_FINDER_CACHE` moves the decompile/BSA cache, so a host tool that vendors this file does not write beside it.
 - `--no-stale-check`: keep a `.psc` that is older than its `.pex` (for a host that compares the two by content).
