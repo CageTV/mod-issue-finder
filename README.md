@@ -1,3 +1,8 @@
+> **Retired. This tool now lives only in [CodeHair](https://github.com/CageTV/codehair).**
+> `codehair verify` runs this review on a package (rules CH-PAP-001..010) and `codehair papyrus` runs it on its own:
+> a mod, a plugin or a whole MO2 profile, with `--log`, `--suppress` and `--baseline --only-new`. This repo is
+> archived at 1.1.2 and gets no further changes; its releases stay available.
+
 # mod-issue-finder 1.1.0
 
 A read-only bug finder for **Skyrim SE / AE mods you are writing**. It cross-reads three things nobody reads
